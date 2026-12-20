@@ -44,7 +44,7 @@ textarea{width:100%;min-height:110px;font:12px/1.4 ui-monospace,Menlo,monospace;
 .hide{display:none!important}
 .build{font:11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:.04em;color:var(--mut);text-align:center;padding:5px 8px;background:var(--card);border-bottom:1px solid var(--line)}
 </style></head><body>
-<div class="build" id="build">Build 2773 questions | d020687e | 20 Dec 2026 14:44 IST | paper APFC-2026</div>
+<div class="build" id="build">Build 2773 questions | d020687e | 20 Dec 2026 14:48 IST | paper APFC-2026</div>
 <div id="app"></div>
 <div id="guide" class="guide hide"><div class="wrap">
 <h1>Prelims drill</h1>
@@ -254,6 +254,10 @@ function renderSettings(){state.screen='home';if(typeof PVIEW!=='undefined')PVIE
  <div class="lab">Import</div><textarea id="imp" placeholder="Paste exported JSON here"></textarea>
  <button class="btn" onclick="doImport()"><b>Import</b><span>Replaces progress on this device</span></button>
  <button class="btn" onclick="doReset()"><b>Reset progress</b><span>Cannot be undone</span></button></div>
+ <h2>Papers</h2><div class="card"><button class="btn" onclick="document.getElementById('pinwrap').classList.toggle('hide')"><b>Load a paper</b><span>Paste a paper JSON exported by the content lane</span></button>
+ <div id="pinwrap" class="hide"><div class="mini">It replaces a paper with the same code, and is checked before it is saved.</div>
+ <textarea id="pin" placeholder='{"paper":"...","code":"...","marks_per_question":2.5,"negative_fraction":0.3333,"time_minutes":120,"items":[...]}'></textarea>
+ <button class="btn" onclick="importPaper(document.getElementById('pin').value)"><b>Load paper</b><span>Checked before it is saved</span></button></div></div>
  <h2>About</h2><div class="card"><div class="mini">${BANK.length} questions across ${SUBS.length} subjects and ${SUBS.reduce((a,s)=>a+SK[s].length,0)} subskills. Sources are printed under every answer with the date the item was drawn. No login, no account, nothing personal stored.</div></div></div>`;
 }
 function selExp(){const t=document.getElementById('exp');t.focus();t.select()}
@@ -388,7 +392,7 @@ function renderPaperHome(app){
   let h=`<div class="wrap"><h1>Full paper</h1>
   <p class="sub">One sitting, the whole set, scored on the paper's own marking.</p>`;
   if(!PLIB.loaded.length){
-    h+=`<div class="card"><div class="mini">No paper loaded yet. Paste the paper JSON below, in the shape the content lane exports.</div></div>`;
+    h+=`<div class="card"><div class="mini">No paper loaded yet. Load one from Settings, under Papers.</div></div>`;
   }
   for(const p of PLIB.loaded){
     const r=PLIB.results[p.code];
@@ -399,10 +403,7 @@ function renderPaperHome(app){
     ${r?`<button class="btn" onclick="PVIEW.screen='result';render()"><b>Last result and review</b><span>${fmtScore(r.score)} of ${fmtScore(r.max)}</span></button>`:''}
     <button class="btn" onclick="dropPaper('${esc(p.code)}')"><b>Remove from this device</b></button></div>`;
   }
-  h+=`<h2>Load a paper</h2><div class="card"><div class="mini">Paste the JSON the content lane exports. It replaces a paper with the same code.</div>
-  <textarea id="pin" placeholder='{"paper":"...","code":"...","marks_per_question":2.5,"negative_fraction":0.3333,"time_minutes":120,"items":[...]}'></textarea>
-  <button class="btn" onclick="importPaper(document.getElementById('pin').value)"><b>Load paper</b><span>Checked before it is saved</span></button></div>
-  <button class="btn" onclick="goHome()"><b>Back to drill</b></button></div>`;
+  h+=`<button class="btn" onclick="goHome()"><b>Back to drill</b></button></div>`;
   app.innerHTML=h;
 }
 
