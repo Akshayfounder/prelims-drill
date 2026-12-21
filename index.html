@@ -44,7 +44,7 @@ textarea{width:100%;min-height:110px;font:12px/1.4 ui-monospace,Menlo,monospace;
 .hide{display:none!important}
 .build{font:11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:.04em;color:var(--mut);text-align:center;padding:5px 8px;background:var(--card);border-bottom:1px solid var(--line)}
 </style></head><body>
-<div class="build" id="build">Build 3030 questions | 0a4224a0 | 22 Dec 2026 05:02 IST | paper APFC-2026<span id="gapdue"></span></div>
+<div class="build" id="build">Build 3030 questions | 0a4224a0 | 22 Dec 2026 05:04 IST | paper APFC-2026<span id="gapdue"></span></div>
 <div id="app"></div>
 <div id="guide" class="guide hide"><div class="wrap">
 <h1>Prelims drill</h1>
@@ -91,7 +91,9 @@ function migrate(){
   S.m=out;S.ver=2;save();
 }
 let S=load();
+if(!S.g)S.g={};
 migrate();
+if(!S.g)S.g={};
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}
  return {q:{},m:{},days:{},seen:0,right:0,streak:0,last:'',theme:'light',guide:0,ver:2,g:{}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -101,15 +103,15 @@ function rec(id){return S.q[id]||(S.q[id]={seen:0,right:0,wrong:0,iv:0,due:0,las
 // ---- gap queue: wrong questions come back on a 1/3/7/21 ladder ----
 const GLAD=[1,3,7,21];
 const REASONS=[['concept','Concept gap'],['careless','Careless'],['not attempted','Not attempted']];
-function grec(id){return S.g[id]||(S.g[id]={step:0,due:0,reason:'concept',streak:0,wrongs:0,retired:false})}
+function grec(id){if(!S.g)S.g={};return S.g[id]||(S.g[id]={step:0,due:0,reason:'concept',streak:0,wrongs:0,retired:false})}
 function gapFail(q,reason,pick){if(!q)return;const g=grec(q.id);g.step=0;g.streak=0;g.wrongs=(g.wrongs||0)+1;g.retired=false;if(reason)g.reason=reason;if(pick)g.pick=pick;g.due=Date.now();save()}
-function gapPass(q){if(!q)return;const g=S.g[q.id];if(!g||g.retired)return;g.streak=(g.streak||0)+1;if(g.streak>=2){g.retired=true;save();return}
+function gapPass(q){if(!q)return;const g=(S.g||{})[q.id];if(!g||g.retired)return;g.streak=(g.streak||0)+1;if(g.streak>=2){g.retired=true;save();return}
  g.step=Math.min((g.step||0)+1,GLAD.length-1);g.due=Date.now()+GLAD[g.step]*DAY;save()}
-function gapsDue(){const t=Date.now();return BANK.filter(q=>{const g=S.g[q.id];return g&&!g.retired&&(g.due||0)<=t})}
-function gapsOpen(){let n=0;for(const id in S.g)if(!S.g[id].retired)n++;return n}
+function gapsDue(){const t=Date.now();const G=S.g||{};return BANK.filter(q=>{const g=G[q.id];return g&&!g.retired&&(g.due||0)<=t})}
+function gapsOpen(){let n=0;const G=S.g||{};for(const id in G)if(!G[id].retired)n++;return n}
 function gapFromPaper(p,ans){if(!p||!p.items)return;for(const it of p.items){const q=BANK.find(x=>(it.id&&x.id===it.id)||(!it.id&&x.stem===it.stem));if(!q)continue;const a=ans?ans[it.no]:null;
  if(!a)gapFail(q,'not attempted','-');else if(String(a).toLowerCase()!==String(it.answer).toLowerCase())gapFail(q,'concept',String(a).toLowerCase())}save()}
-function setReason(id,r){if(S.g[id]){S.g[id].reason=r;save();render()}}
+function setReason(id,r){if(S.g&&S.g[id]){S.g[id].reason=r;save();render()}}
 function openGaps(){state.screen='gaps';state.exam=false;if(typeof PVIEW!=='undefined')PVIEW.screen=null;render()}
 function startGapReview(){const list=gapsDue();if(!list.length)return;start(list,'Gaps due today',false);state.gapMode=true}
 function renderGaps(app){
