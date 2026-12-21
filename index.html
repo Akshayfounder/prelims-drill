@@ -44,7 +44,7 @@ textarea{width:100%;min-height:110px;font:12px/1.4 ui-monospace,Menlo,monospace;
 .hide{display:none!important}
 .build{font:11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:.04em;color:var(--mut);text-align:center;padding:5px 8px;background:var(--card);border-bottom:1px solid var(--line)}
 </style></head><body>
-<div class="build" id="build">Build 3030 questions | 0a4224a0 | 22 Dec 2026 04:16 IST | paper APFC-2026</div>
+<div class="build" id="build">Build 3030 questions | 0a4224a0 | 22 Dec 2026 05:02 IST | paper APFC-2026<span id="gapdue"></span></div>
 <div id="app"></div>
 <div id="guide" class="guide hide"><div class="wrap">
 <h1>Prelims drill</h1>
@@ -93,11 +93,48 @@ function migrate(){
 let S=load();
 migrate();
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}
- return {q:{},m:{},days:{},seen:0,right:0,streak:0,last:'',theme:'light',guide:0,ver:2}}
+ return {q:{},m:{},days:{},seen:0,right:0,streak:0,last:'',theme:'light',guide:0,ver:2,g:{}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function dayNum(){return Math.floor(Date.now()/DAY)}
 function rec(id){return S.q[id]||(S.q[id]={seen:0,right:0,wrong:0,iv:0,due:0,last:0})}
+// ---- gap queue: wrong questions come back on a 1/3/7/21 ladder ----
+const GLAD=[1,3,7,21];
+const REASONS=[['concept','Concept gap'],['careless','Careless'],['not attempted','Not attempted']];
+function grec(id){return S.g[id]||(S.g[id]={step:0,due:0,reason:'concept',streak:0,wrongs:0,retired:false})}
+function gapFail(q,reason,pick){if(!q)return;const g=grec(q.id);g.step=0;g.streak=0;g.wrongs=(g.wrongs||0)+1;g.retired=false;if(reason)g.reason=reason;if(pick)g.pick=pick;g.due=Date.now();save()}
+function gapPass(q){if(!q)return;const g=S.g[q.id];if(!g||g.retired)return;g.streak=(g.streak||0)+1;if(g.streak>=2){g.retired=true;save();return}
+ g.step=Math.min((g.step||0)+1,GLAD.length-1);g.due=Date.now()+GLAD[g.step]*DAY;save()}
+function gapsDue(){const t=Date.now();return BANK.filter(q=>{const g=S.g[q.id];return g&&!g.retired&&(g.due||0)<=t})}
+function gapsOpen(){let n=0;for(const id in S.g)if(!S.g[id].retired)n++;return n}
+function gapFromPaper(p,ans){if(!p||!p.items)return;for(const it of p.items){const q=BANK.find(x=>(it.id&&x.id===it.id)||(!it.id&&x.stem===it.stem));if(!q)continue;const a=ans?ans[it.no]:null;
+ if(!a)gapFail(q,'not attempted','-');else if(String(a).toLowerCase()!==String(it.answer).toLowerCase())gapFail(q,'concept',String(a).toLowerCase())}save()}
+function setReason(id,r){if(S.g[id]){S.g[id].reason=r;save();render()}}
+function openGaps(){state.screen='gaps';state.exam=false;if(typeof PVIEW!=='undefined')PVIEW.screen=null;render()}
+function startGapReview(){const list=gapsDue();if(!list.length)return;start(list,'Gaps due today',false);state.gapMode=true}
+function renderGaps(app){
+ const due=gapsDue(),open=gapsOpen();
+ const card=q=>{const g=S.g[q.id]||{};const days=g.due?Math.max(0,Math.ceil((g.due-Date.now())/DAY)):0;
+  const chips=REASONS.map(([k,l])=>'<button class="pill" style="'+(g.reason===k?'border-color:var(--acc);color:var(--acc);font-weight:600':'')+'" onclick="setReason(\''+q.id+'\',\''+k+'\')">'+l+'</button>').join('');
+  const picked=g.pick&&g.pick!=='-'?String(g.pick).toUpperCase():'';
+  const picknote=picked&&q.opts&&q.opts[g.pick]?String(q.opts[g.pick]).replace(/^Wrong\.?\s*/,''):'';
+  const cred=String((q.options||{})[q.answer]||'').toLowerCase().trim();
+  const why1=String(q.why||'').split(/(?<=[.;])\s+/)[0]||'';
+  let rule='';
+  if(q.trap)rule='<div class="lab">The one rule that fixes it</div><div class="fb">'+esc(q.trap)+'</div>';
+  else if(picknote&&picknote.toLowerCase().trim()!==cred)rule='<div class="lab">Why that option fails</div><div class="fb bad">'+esc(picknote)+'</div>';
+  else if(why1)rule='<div class="lab">The one rule that fixes it</div><div class="fb">'+esc(why1)+'</div>';
+  return '<div class="card"><div class="mini">'+esc(q.subject)+' &middot; '+esc(q.skill)+' &middot; step '+(Math.min((g.step||0)+1,4))+' of 4</div>'+
+   '<div class="stem" style="font-size:15px;max-height:7.6em;overflow:hidden">'+esc(String(q.stem||'').slice(0,240))+(String(q.stem||'').length>240?'\u2026':'')+'</div>'+
+   '<div class="mini">Credited answer: <b>'+esc(String(q.answer||'').toUpperCase())+'</b> '+esc((q.options||{})[q.answer]||'')+(picked?' &middot; you chose '+esc(picked):'')+'</div>'+
+   '<div class="lab">Why it went wrong</div><div>'+chips+'</div>'+rule+
+   '<div class="mini" style="margin-top:8px">Two correct in a row retires this card. Ladder: 1, 3, 7, 21 days.</div></div>'};
+ app.innerHTML='<div class="wrap"><h1>Gaps due today</h1>'+
+  '<p class="sub">'+due.length+' due now &middot; '+open+' open in all. Every wrong question lands here, comes back in a day, then three, then seven, then twenty-one. Two correct in a row and it retires.</p>'+
+  (due.length?'<button class="btn primary" onclick="startGapReview()"><b>Review these '+due.length+'</b><span>The card, the reason, and the rule that fixes it</span></button>':'<div class="card"><b>Nothing due.</b><div class="mini">Wrong answers will appear here the next time you drill.</div></div>')+
+  due.map(card).join('')+'</div>';
+}
+
 function mrec(sub,skill){const k=sub+'|'+skill;return S.m[k]||(S.m[k]={lvl:0,checks:0,seen:0,right:0,wrong:0})}
 function seedRnd(seed){let x=seed||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return Math.abs(x%1000000)/1000000}}
 function shuffle(a,rnd){for(let i=a.length-1;i>0;i--){const j=Math.floor((rnd?rnd():Math.random())*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -129,19 +166,23 @@ function answer(k){
  S.seen++;if(ok)S.right++;
  const t=today();S.days[t]=(S.days[t]||0)+1;S.last=t;
  let st=0;for(let n=0;n<400;n++){const d=new Date(Date.now()-n*DAY);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(S.days[key])st++;else break}
- S.streak=st;mastery(q,ok,firstSight);save();answers.push({id:q.id,ok,k,firstSight});render();
+ S.streak=st;mastery(q,ok,firstSight);if(ok)gapPass(q);else gapFail(q,'concept',k);save();answers.push({id:q.id,ok,k,firstSight});render();
 }
-function told(){const q=Q[i];answers.push({id:q.id,ok:false,k:'-',told:true,firstSight:false});S.q[q.id]&&0;save();render()}
+function told(){const q=Q[i];answers.push({id:q.id,ok:false,k:'-',told:true,firstSight:false});gapFail(q,'not attempted','-');save();render()}
 function accuracy(){const m={};for(const s of SUBS)m[s]={seen:0,right:0}
  for(const q of BANK){const r=S.q[q.id];if(!r||!r.seen)continue;m[q.subject].seen+=r.seen;m[q.subject].right+=r.right}return m}
 function bar(lvl){const on='\u2588'.repeat(lvl),off='\u2591'.repeat(5-lvl);return '<span style="font-family:ui-monospace,monospace;letter-spacing:1px">'+on+off+'</span>'}
-function render(){
+function paintStrip(){const el=document.getElementById('gapdue');if(!el)return;const n=gapsDue().length;const o=gapsOpen();
+ el.innerHTML=' &middot; <b style="color:var(--acc)">Gaps due today: '+n+(n?' &rsaquo;':'')+'</b>'+(o>n?' <span class="mini">('+o+' open)</span>':'');
+ el.style.cursor='pointer';el.onclick=openGaps}
+function render(){paintStrip();
  const app=document.getElementById('app');
  document.documentElement.setAttribute('data-theme',S.theme==='dark'?'dark':'light');
  if(state.screen==='quiz')return renderQuiz(app);
  if(state.screen==='map')return renderMap(app);
+ if(state.screen==='gaps')return renderGaps(app);
  if(typeof PVIEW!=='undefined'&&PVIEW&&PVIEW.screen){
-  if(PVIEW.screen==='home')return renderPaperHome(app);
+ if(PVIEW.screen==='home')return renderPaperHome(app);
   if(PVIEW.screen==='sit'&&PS)return renderPaperSit(app);
   if(PVIEW.screen==='result')return renderPaperResult(app);
   if(PVIEW.screen==='review')return renderPaperReview(app);
@@ -249,7 +290,7 @@ function renderSettings(){state.screen='home';if(typeof PVIEW!=='undefined')PVIE
  <h2>Appearance</h2><div class="card"><button class="btn" onclick="setTheme('light')"><b>Light</b></button>
  <button class="btn" onclick="setTheme('dark')"><b>Dark</b></button></div>
  <h2>Progress</h2><div class="card"><div class="mini">Export writes your progress, including the mastery map, as JSON text. Copy it somewhere safe, or paste it back here on another phone and press Import.</div>
- <div class="lab">Export</div><textarea id="exp" readonly>${esc(JSON.stringify({v:2,q:S.q,m:S.m,days:S.days,seen:S.seen,right:S.right,streak:S.streak}))}</textarea>
+ <div class="lab">Export</div><textarea id="exp" readonly>${esc(JSON.stringify({v:2,q:S.q,m:S.m,days:S.days,seen:S.seen,right:S.right,streak:S.streak,g:S.g}))}</textarea>
  <button class="btn" onclick="selExp()"><b>Select all</b><span>Then copy from your browser menu</span></button>
  <div class="lab">Import</div><textarea id="imp" placeholder="Paste exported JSON here"></textarea>
  <button class="btn" onclick="doImport()"><b>Import</b><span>Replaces progress on this device</span></button>
@@ -261,8 +302,8 @@ function renderSettings(){state.screen='home';if(typeof PVIEW!=='undefined')PVIE
  <h2>About</h2><div class="card"><div class="mini">${BANK.length} questions across ${SUBS.length} subjects and ${SUBS.reduce((a,s)=>a+SK[s].length,0)} subskills. Sources are printed under every answer with the date the item was drawn. No login, no account, nothing personal stored.</div></div></div>`;
 }
 function selExp(){const t=document.getElementById('exp');t.focus();t.select()}
-function doImport(){try{const v=JSON.parse(document.getElementById('imp').value);if(!v||!v.q)throw 0;S.q=v.q;S.m=v.m||{};S.days=v.days||{};S.seen=v.seen||0;S.right=v.right||0;S.streak=v.streak||0;save();alert('Imported')}catch(e){alert('That did not parse as exported progress')}renderSettings()}
-function doReset(){if(confirm('Reset all progress on this device?')){S={q:{},m:{},days:{},seen:0,right:0,streak:0,last:'',theme:S.theme,guide:1};save();renderSettings()}}
+function doImport(){try{const v=JSON.parse(document.getElementById('imp').value);if(!v||!v.q)throw 0;S.q=v.q;S.m=v.m||{};S.days=v.days||{};S.seen=v.seen||0;S.right=v.right||0;S.streak=v.streak||0;S.g=v.g||{};save();alert('Imported')}catch(e){alert('That did not parse as exported progress')}renderSettings()}
+function doReset(){if(confirm('Reset all progress on this device?')){S={q:{},m:{},days:{},seen:0,right:0,streak:0,last:'',theme:S.theme,guide:1,g:{}};save();renderSettings()}}
 window.addEventListener('load',function(){
  if(!S.guide)document.getElementById('guide').classList.remove('hide');
  render();
@@ -377,6 +418,7 @@ function submitPaper(auto){
   const res={code:p.code,paper:p.paper,at:Date.now(),used:Math.min((p.time_minutes||120)*60000,Date.now()-PS.startedAt),
     right:c.right,wrong:c.wrong,blank:c.blank,score:score,max:paperMax(p),mpq:mpq,pen:pen,bySub:bySub,ans:PS.ans};
   PLIB.results[p.code]=res;savePLib();
+  if(typeof gapFromPaper==='function')gapFromPaper(p,PS.ans);
   PS.submitted=true;persistPS();clearPS();
   if(PTIMER){clearInterval(PTIMER);PTIMER=null}
   PVIEW.screen='result';PVIEW.filter='all';render();
