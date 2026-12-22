@@ -104,8 +104,8 @@ function panel(k,v){
   return '<div class="card">'+
    '<div class="term">'+esc(v.d)+'</div>'+
    '<div style="margin:3px 0 6px"><span class="chip">'+esc(v.s)+'</span><span class="chip">'+esc(gs)+'</span><span class="chip">'+esc(v.k)+'</span></div>'+
-   '<div class="lab">Exam meaning, from your own items</div><div class="fb">'+esc(v.m||'—')+'</div>'+
-   (v.w?'<div class="lab">Why it matters</div><div class="fb">'+esc(v.w)+'</div>':'')+
+   ((v.q&&v.q.length)?'<div class="lab">What your bank asks about it</div>'+v.q.map(function(q){return '<div class="fb">'+esc(q)+'</div>'}).join(''):'')+
+   (v.w?'<div class="lab">The trap to watch</div><div class="fb">'+esc(v.w)+'</div>':'')+
    '<div class="lab">How many questions touch it</div><div>'+v.n+' in the bank'+(v.n>v.ids.length?' (showing '+v.ids.length+')':'')+'</div>'+
    '<div class="ids">'+v.ids.join(', ')+'</div>'+
    '<button class="btn primary" onclick="saveTerm(\''+esc(v.d).replace(/'/g,"\\'")+'\')">'+(saved?'In the deck':'Save to revision deck')+'</button>'+
